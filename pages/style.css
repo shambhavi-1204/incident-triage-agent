@@ -2,13 +2,13 @@
   /* Palette pulled from the meadow image: sky blue, meadow green/yellow-green,
      muted blue-purple distant hills. */
   color-scheme: light dark;
-  --bg: #16314a;
+  --bg: #1b3a52;
   --panel: #16222a;
-  --border: #3a4f45;
-  --text: #eef3ee;
-  --muted: #a9bdb0;
-  --accent: #7bc257;
-  --accent-text: #0b140a;
+  --border: rgba(238, 243, 238, 0.25);
+  --text: #f4f7f3;
+  --muted: #cfe0d6;
+  --accent: #4a90d9;
+  --accent-text: #ffffff;
   --sky: #5b9bd9;
   --meadow: #7bc257;
   --highlight: #d9dd6a;
@@ -30,28 +30,27 @@ body {
   padding: 2rem 1rem;
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 155, 217, 0.4), transparent 60%),
-    radial-gradient(ellipse 900px 800px at 105% 10%, rgba(123, 194, 87, 0.3), transparent 55%),
-    linear-gradient(180deg, rgba(10, 18, 14, 0.55) 0%, rgba(10, 18, 14, 0.15) 45%, rgba(10, 18, 14, 0.65) 100%),
+    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 155, 217, 0.18), transparent 60%),
+    radial-gradient(ellipse 900px 800px at 105% 10%, rgba(123, 194, 87, 0.15), transparent 55%),
     url("meadow.jpg");
-  background-size: auto, auto, auto, cover;
-  background-position: center, center, center, center;
+  background-size: auto, auto, cover;
+  background-position: center, center, center;
   background-repeat: no-repeat;
   background-attachment: fixed;
 }
 
 /* CSS-only grain/noise overlay via an inline SVG feTurbulence filter -- no image
    asset needed for the grain itself (the meadow photo is the only real asset).
-   Sits above the photo/gradients, below the content (z-index on main). Heavier
-   than a typical UI grain to match the risograph texture of the source image. */
+   soft-light (not overlay) so it adds texture without crushing the photo dark.
+   Sits above the photo/gradients, below the content (z-index on main). */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.6;
-  mix-blend-mode: overlay;
+  opacity: 0.35;
+  mix-blend-mode: soft-light;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
 
@@ -71,17 +70,19 @@ h1 {
   font-size: 1.5rem;
   letter-spacing: -0.01em;
   margin: 0;
+  text-shadow: 0 2px 16px rgba(10, 20, 15, 0.55);
 }
 
 .subtitle {
   color: var(--muted);
   font-size: 0.85rem;
   margin: -0.5rem 0 0;
+  text-shadow: 0 1px 12px rgba(10, 20, 15, 0.6);
 }
 
 .panel {
-  background: rgba(16, 26, 20, 0.68);
-  backdrop-filter: blur(10px);
+  background: rgba(16, 26, 20, 0.4);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 1rem;
@@ -94,7 +95,7 @@ h1 {
 
 input[type="text"] {
   flex: 1;
-  background: var(--bg);
+  background: rgba(27, 58, 82, 0.55);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 6px;
@@ -155,7 +156,8 @@ label {
 
 .msg.agent {
   align-self: flex-start;
-  background: rgba(16, 26, 20, 0.85);
+  background: rgba(16, 26, 20, 0.6);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--border);
 }
 
