@@ -1,4 +1,4 @@
-# Infra Incident Evidence Agent
+# Incident Triage Agent
 
 An on-call assistant that ingests GitHub and infrastructure webhooks, correlates
 them with a deterministic rule engine, and uses Llama 3.3 (Workers AI) to narrate
@@ -36,16 +36,7 @@ It's **domain-agnostic**: the rule engine has zero knowledge of "deploys" or
 
 ## Architecture
 
-```
-GitHub webhook ──┐
-                  ├─► Worker ─► IncidentDO.insertEvent() ──► EvaluationWorkflow
-Infra webhook ────┘   (routes/adapters)  (per-subject DO,    (evaluate → persist →
-                                           SQLite storage)     scheduleNarrationRefresh)
-                                                 │
-                                 DO alarm (30s debounce) ─► Workers AI narration
-                                                 │
-                             WebSocket /chat?subject=... ─► Workers AI chat (grounded Q&A)
-```
+![Architecture diagram: webhooks into the Worker, into IncidentDO, triggering EvaluationWorkflow and Workers AI narration/chat](./docs/architecture.png)
 
 - **Adapters** (`src/adapters/`) — pure functions, GitHub/infra webhooks → typed `Event`.
 - **`IncidentDO`** (`src/incident-do.ts`) — one Durable Object per subject, SQLite-backed. Owns ingestion, narration, and the chat WebSocket.
@@ -97,22 +88,14 @@ instead.
 
 ```bash
 npm install
-npm run typecheck
-npm run test              # 72 tests, vitest-pool-workers (real DO/Workflow runtime)
-npx wrangler login         # one-time, needed for Workers AI even in local dev
-npx wrangler dev           # remote AI proxy; needs a registered workers.dev subdomain
+npm run typecheck && npm run test   # 72 tests, real DO/Workflow runtime
+npx wrangler login                  # one-time; Workers AI has no local simulator
+npx wrangler dev                    # or add --local to skip AI
 npx wrangler deploy
 ```
 
-`wrangler dev` without flags proxies the `[ai]` binding to the real Cloudflare
-API (no local Workers AI simulator exists) — add `--local` to run everything
-else without AI.
-
-**Deploying the Pages site** (`pages/`): do it from an isolated directory
-containing *only* `index.html`/`app.js`/`style.css` — running a wrangler
-deploy from a directory with `wrangler.toml` anywhere in its parent chain can
-deploy a second full Worker and silently reassign a shared Workflow class away
-from the real app. (Found this the hard way; see `pages/README.md`.)
+Deploying `pages/`? See `pages/README.md` first — it's not a classic Pages
+project and deploying it wrong can clobber the main Worker's Workflow.
 
 ## Routes
 
