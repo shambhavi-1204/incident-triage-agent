@@ -35,8 +35,9 @@ curl -s "$BASE/webhook/github" -X POST -H "Content-Type: application/json" \
 echo
 
 echo "-- error-rate spikes on the same endpoint (x3) --"
-for pair in "1:$T2:11" "2:$T3:13" "3:$T4:15"; do
-  i="${pair%%:*}"; rest="${pair#*:}"; ts="${rest%%:*}"; pct="${rest#*:}"
+# "|" as separator: the timestamps themselves contain ":".
+for triple in "1|$T2|11" "2|$T3|13" "3|$T4|15"; do
+  IFS="|" read -r i ts pct <<< "$triple"
   curl -s "$BASE/webhook/infra" -X POST -H "Content-Type: application/json" \
     -d "{\"source\":\"alertmanager\",\"alerts\":[{\"status\":\"firing\",\"fingerprint\":\"demo-spike-$i-$(date +%s)\",\"labels\":{\"alertname\":\"HighErrorRate\",\"service\":\"$SUBJECT\"},\"annotations\":{\"description\":\"5xx rate exceeded ${pct}% on /payments/retry endpoint\"},\"startsAt\":\"$ts\"}]}"
   echo

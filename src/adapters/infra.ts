@@ -17,6 +17,17 @@ function requireString(obj: Json, key: string, what: string): string {
   return v;
 }
 
+// Every occurred_at feeds time-window comparisons in the rule engine. An unparseable value
+// (e.g. "2026-12-13T15") would be stored fine and then make every comparison NaN, so its rules
+// never fire, with no error anywhere. Reject at the door instead.
+function requireTimestamp(obj: Json, key: string, what: string): string {
+  const v = requireString(obj, key, what);
+  if (Number.isNaN(Date.parse(v))) {
+    throw new MalformedPayloadError(`${what}.${key} must be a valid ISO timestamp`);
+  }
+  return v;
+}
+
 const K8S_EVENT_TO_TYPE: Record<string, EventType> = {
   CrashLoopBackOff: "pod_crashloop",
   RolloutFailed: "rollout_failed",
@@ -47,14 +58,11 @@ function parseK8s(body: Json): Event[] {
   const service = requireString(body, "service", "body");
   const dedupeKey = requireString(body, "dedupe_key", "body");
   const eventName = requireString(body, "event", "body");
-  const occurredAt = requireString(body, "occurred_at", "body");
+  const occurredAt = requireTimestamp(body, "occurred_at", "body");
 
   const type = K8S_EVENT_TO_TYPE[eventName];
   if (!type) {
     throw new MalformedPayloadError(`unrecognized k8s event "${eventName}"`);
-  }
-  if (Number.isNaN(Date.parse(occurredAt))) {
-    throw new MalformedPayloadError("body.occurred_at must be a valid ISO timestamp");
   }
 
   return [
@@ -99,7 +107,7 @@ function parseAlertmanager(body: Json): Event[] {
       "fingerprint",
       "body.alerts[]"
     );
-    const startsAt = requireString(alert as unknown as Json, "startsAt", "body.alerts[]");
+    const startsAt = requireTimestamp(alert as unknown as Json, "startsAt", "body.alerts[]");
 
     events.push({
       type,

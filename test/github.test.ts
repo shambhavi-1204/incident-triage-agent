@@ -208,4 +208,21 @@ describe("parseGithubWebhook", () => {
     const h = new Headers({ "x-github-event": "push" });
     expect(() => parseGithubWebhook(h, {})).toThrow(MalformedPayloadError);
   });
+
+  it("rejects unparseable event timestamps instead of storing data no rule can compare", () => {
+    expect(() =>
+      parseGithubWebhook(headers("workflow_run"), {
+        repository: { full_name: "acme/widgets" },
+        workflow_run: { conclusion: "failure", updated_at: "2026-12-13T15", name: "CI", id: 1 },
+      })
+    ).toThrow(/updated_at must be a valid ISO timestamp/);
+
+    expect(() =>
+      parseGithubWebhook(headers("push"), {
+        ref: "refs/heads/main",
+        repository: { full_name: "acme/widgets", default_branch: "main" },
+        head_commit: { id: "abc", message: "m", timestamp: "not-a-time" },
+      })
+    ).toThrow(/head_commit.timestamp must be a valid ISO timestamp/);
+  });
 });

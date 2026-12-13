@@ -8,7 +8,7 @@ and answer questions about incidents — grounded in real evidence, never invent
 - Worker API: https://infra-incident-evidence-agent.sham1204.workers.dev
 - Chat UI: https://infra-incident-evidence-agent-chat.sham1204.workers.dev
 
-![Chat UI answering a grounded question with a cited rule_id and a real CI link](./docs/screenshot.jpg)
+![Chat UI: a code-rendered status line from the rule engine, then a grounded answer citing rule_ids and ranked runbook checks](./docs/screenshot.jpg)
 
 See [DEMO.md](./DEMO.md) to seed a realistic incident and try it yourself.
 
@@ -89,7 +89,7 @@ instead.
 
 ```bash
 npm install
-npm run typecheck && npm run test   # 83 tests, real DO/Workflow runtime
+npm run typecheck && npm run test   # 85 tests, real DO/Workflow runtime
 npx wrangler login                  # one-time; Workers AI has no local simulator
 npx wrangler dev                    # or add --local to skip AI
 npx wrangler deploy

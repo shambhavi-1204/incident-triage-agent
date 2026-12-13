@@ -115,4 +115,22 @@ describe("parseInfraWebhook", () => {
       MalformedPayloadError
     );
   });
+
+  // Regression: a demo script produced startsAt="2026-12-13T15" (cut at the hour). It was
+  // accepted, stored, and made every burst-window comparison NaN, so the rule silently never fired.
+  it("rejects an alert whose startsAt isn't a parseable timestamp", () => {
+    const body = {
+      source: "alertmanager",
+      alerts: [
+        {
+          status: "firing",
+          fingerprint: "fp-1",
+          labels: { alertname: "HighErrorRate", service: "acme/widgets" },
+          annotations: {},
+          startsAt: "2026-12-13T15",
+        },
+      ],
+    };
+    expect(() => parseInfraWebhook(body)).toThrow(/startsAt must be a valid ISO timestamp/);
+  });
 });

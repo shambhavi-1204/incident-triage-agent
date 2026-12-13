@@ -17,6 +17,17 @@ function requireString(obj: Json, key: string, what: string): string {
   return v;
 }
 
+// Every occurred_at feeds time-window comparisons in the rule engine. An unparseable value
+// (e.g. "2026-12-13T15") would be stored fine and then make every comparison NaN, so its rules
+// never fire, with no error anywhere. Reject at the door instead.
+function requireTimestamp(obj: Json, key: string, what: string): string {
+  const v = requireString(obj, key, what);
+  if (Number.isNaN(Date.parse(v))) {
+    throw new MalformedPayloadError(`${what}.${key} must be a valid ISO timestamp`);
+  }
+  return v;
+}
+
 /**
  * Parses a GitHub webhook delivery into zero or more normalized Events.
  * Pure function of (headers, body) so it's testable without a real Worker/Request.
@@ -68,8 +79,8 @@ function parsePush(body: Json, deliveryId: string): Event[] {
   const headCommit = body.head_commit;
   if (typeof headCommit !== "object" || headCommit === null) return [];
   const commit = headCommit as Json;
-  const timestamp = commit.timestamp;
-  if (typeof timestamp !== "string") return [];
+  if (typeof commit.timestamp !== "string") return [];
+  const timestamp = requireTimestamp(commit, "timestamp", "body.head_commit");
 
   const filesChanged = [
     ...(Array.isArray(commit.added) ? commit.added : []),
@@ -101,7 +112,7 @@ function parseWorkflowRun(body: Json, deliveryId: string): Event[] {
   const workflowRun = asObject(body.workflow_run, "body.workflow_run");
   if (workflowRun.conclusion !== "failure") return [];
 
-  const updatedAt = requireString(workflowRun, "updated_at", "body.workflow_run");
+  const updatedAt = requireTimestamp(workflowRun, "updated_at", "body.workflow_run");
 
   return [
     {
@@ -124,7 +135,7 @@ function parseDeploymentStatus(body: Json, deliveryId: string): Event[] {
   const deploymentStatus = asObject(body.deployment_status, "body.deployment_status");
   if (deploymentStatus.state !== "success") return [];
 
-  const createdAt = requireString(deploymentStatus, "created_at", "body.deployment_status");
+  const createdAt = requireTimestamp(deploymentStatus, "created_at", "body.deployment_status");
 
   // `deployment` (sha/description/creator) is a sibling of `deployment_status` on the real
   // webhook payload, not always present on hand-built test payloads -- optional, not required.
@@ -155,7 +166,7 @@ function parsePullRequest(body: Json, deliveryId: string): Event[] {
   const pr = asObject(body.pull_request, "body.pull_request");
 
   if (action === "opened") {
-    const createdAt = requireString(pr, "created_at", "body.pull_request");
+    const createdAt = requireTimestamp(pr, "created_at", "body.pull_request");
     return [
       {
         type: "pr_opened",
@@ -169,7 +180,7 @@ function parsePullRequest(body: Json, deliveryId: string): Event[] {
   }
 
   if (action === "closed" && pr.merged === true) {
-    const mergedAt = requireString(pr, "merged_at", "body.pull_request");
+    const mergedAt = requireTimestamp(pr, "merged_at", "body.pull_request");
     return [
       {
         type: "pr_merged",
