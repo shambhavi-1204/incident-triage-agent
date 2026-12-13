@@ -1,13 +1,18 @@
 :root {
+  /* Palette pulled from the meadow image: sky blue, meadow green/yellow-green,
+     muted blue-purple distant hills. */
   color-scheme: light dark;
-  --bg: #0f1115;
-  --panel: #171a21;
-  --border: #2a2e38;
-  --text: #e6e8eb;
-  --muted: #8b92a0;
-  --accent: #5b8def;
-  --accent-text: #0b0d10;
-  --error: #e06c6c;
+  --bg: #16314a;
+  --panel: #16222a;
+  --border: #3a4f45;
+  --text: #eef3ee;
+  --muted: #a9bdb0;
+  --accent: #7bc257;
+  --accent-text: #0b140a;
+  --sky: #5b9bd9;
+  --meadow: #7bc257;
+  --highlight: #d9dd6a;
+  --error: #e0806c;
 }
 
 * {
@@ -25,23 +30,27 @@ body {
   padding: 2rem 1rem;
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 141, 239, 0.65), transparent 60%),
-    radial-gradient(ellipse 900px 800px at 105% 5%, rgba(180, 91, 239, 0.55), transparent 55%),
-    radial-gradient(ellipse 800px 700px at 50% 115%, rgba(91, 239, 200, 0.4), transparent 60%),
-    radial-gradient(ellipse 600px 500px at 80% 90%, rgba(239, 120, 91, 0.3), transparent 60%);
+    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 155, 217, 0.4), transparent 60%),
+    radial-gradient(ellipse 900px 800px at 105% 10%, rgba(123, 194, 87, 0.3), transparent 55%),
+    linear-gradient(180deg, rgba(10, 18, 14, 0.55) 0%, rgba(10, 18, 14, 0.15) 45%, rgba(10, 18, 14, 0.65) 100%),
+    url("meadow.jpg");
+  background-size: auto, auto, auto, cover;
+  background-position: center, center, center, center;
+  background-repeat: no-repeat;
   background-attachment: fixed;
 }
 
 /* CSS-only grain/noise overlay via an inline SVG feTurbulence filter -- no image
-   asset needed, keeps this site dependency-free. Sits above the gradient, below
-   the content (z-index on main). */
+   asset needed for the grain itself (the meadow photo is the only real asset).
+   Sits above the photo/gradients, below the content (z-index on main). Heavier
+   than a typical UI grain to match the risograph texture of the source image. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.55;
+  opacity: 0.6;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
@@ -71,7 +80,7 @@ h1 {
 }
 
 .panel {
-  background: rgba(23, 26, 33, 0.72);
+  background: rgba(16, 26, 20, 0.68);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -146,7 +155,7 @@ label {
 
 .msg.agent {
   align-self: flex-start;
-  background: var(--bg);
+  background: rgba(16, 26, 20, 0.85);
   border: 1px solid var(--border);
 }
 
