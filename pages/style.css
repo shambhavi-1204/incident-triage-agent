@@ -1,18 +1,20 @@
 :root {
-  /* Palette pulled from the meadow image: sky blue, meadow green/yellow-green,
-     muted blue-purple distant hills. */
+  /* Water-lily pond palette. */
   color-scheme: light dark;
-  --bg: #1b3a52;
-  --panel: #16222a;
-  --border: rgba(238, 243, 238, 0.25);
-  --text: #f4f7f3;
-  --muted: #cfe0d6;
-  --accent: #4a90d9;
-  --accent-text: #ffffff;
-  --sky: #5b9bd9;
-  --meadow: #7bc257;
-  --highlight: #d9dd6a;
-  --error: #e0806c;
+  --dark-green: #0a3323;
+  --moss: #839958;
+  --beige: #f7f4d5;
+  --rosy-brown: #d3968c;
+  --midnight-green: #105666;
+
+  --bg: var(--midnight-green);
+  --panel: var(--dark-green);
+  --border: rgba(247, 244, 213, 0.25);
+  --text: var(--beige);
+  --muted: #b7c99a;
+  --accent: var(--rosy-brown);
+  --accent-text: var(--dark-green);
+  --error: #c0584f;
 }
 
 * {
@@ -30,8 +32,8 @@ body {
   padding: 2rem 1rem;
   background-color: var(--bg);
   background-image:
-    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 155, 217, 0.18), transparent 60%),
-    radial-gradient(ellipse 900px 800px at 105% 10%, rgba(123, 194, 87, 0.15), transparent 55%),
+    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(16, 86, 102, 0.3), transparent 60%),
+    radial-gradient(ellipse 900px 800px at 105% 10%, rgba(211, 150, 140, 0.18), transparent 55%),
     url("meadow.jpg");
   background-size: auto, auto, cover;
   background-position: center, center, center;
@@ -70,18 +72,18 @@ h1 {
   font-size: 1.5rem;
   letter-spacing: -0.01em;
   margin: 0;
-  text-shadow: 0 2px 16px rgba(10, 20, 15, 0.55);
+  text-shadow: 0 2px 16px rgba(10, 51, 35, 0.6);
 }
 
 .subtitle {
   color: var(--muted);
   font-size: 0.85rem;
   margin: -0.5rem 0 0;
-  text-shadow: 0 1px 12px rgba(10, 20, 15, 0.6);
+  text-shadow: 0 1px 12px rgba(10, 51, 35, 0.65);
 }
 
 .panel {
-  background: rgba(16, 26, 20, 0.4);
+  background: rgba(10, 51, 35, 0.42);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -95,7 +97,7 @@ h1 {
 
 input[type="text"] {
   flex: 1;
-  background: rgba(27, 58, 82, 0.55);
+  background: rgba(16, 86, 102, 0.55);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 6px;
@@ -156,7 +158,7 @@ label {
 
 .msg.agent {
   align-self: flex-start;
-  background: rgba(16, 26, 20, 0.6);
+  background: rgba(10, 51, 35, 0.62);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
 }
