@@ -57,3 +57,26 @@ brand-new, never-seeded subject name and ask "what's broken?". It should say
 there's no data, not hallucinate an incident. This is also covered by
 `test/incident-do.test.ts`, which asserts the exact prompt language that
 enforces it.
+
+## 5. Full end-to-end suite (12 scenarios, self-verifying)
+
+```bash
+BASE_URL=https://infra-incident-evidence-agent.sham1204.workers.dev ./demo/e2e-test.sh
+./demo/e2e-verify.sh <STAMP>   # the numeric suffix on the printed subjects
+```
+
+`e2e-test.sh` seeds 12 independent scenarios: a cascading deploy → CI failure →
+error spike, a deploy → OOM crashloop, an alert storm with no deploy anywhere,
+a recurrence after a documented fix, a **prompt-injection commit message**, and
+edge cases (correlation-window boundaries on both sides, burst threshold,
+duplicate, out-of-order and concurrent delivery, event types with no rules).
+
+`e2e-verify.sh` then asserts each scenario's outcome over the real `/chat`
+WebSocket (13 checks). It only checks the code-rendered `[status ...]` line
+that starts every answer, never model prose, so it gives the same result on
+every run. To spot-check the LLM layer, ask questions per subject (the script
+prints suggestions):
+
+```bash
+node demo/chat-ask.mjs acme/billing-api-<STAMP> "Has this happened before? What fixed it last time?"
+```

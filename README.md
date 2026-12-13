@@ -51,6 +51,7 @@ It's **domain-agnostic**: the rule engine has zero knowledge of "deploys" or
 - **Evidence-first, not fact-free**: the rule engine is the only thing allowed to assert what happened. The LLM may synthesize and offer a hypothesis, but only prefixed `"Possible explanation (unconfirmed):"` — never a settled claim (enforced by asserted prompt language in tests, not just eyeballed output).
 - **Rejected Cloudflare's `agents` package** — its Lifecycle silently disables itself if the host class owns `fetch()`/`alarm()`, and `IncidentDO` needs `alarm()` for narration. Used native DO primitives directly.
 - **Full-timeline replay, not incremental evaluation** — simpler, and handles out-of-order webhook delivery correctly by construction.
+- **Webhook text is treated as hostile.** Commit messages and alert text reach the prompt, and the e2e suite showed one commit message making the agent reply "All systems healthy" while CI was red. The fix has three layers: every chat answer starts with a status line rendered by code from the DB (the model can't alter it), third-party text is fenced off and declared non-instructional in the prompt, and payload fields are flattened and length-capped. After the fix, the same attack failed in every run.
 - **No auth on any route** — fine for a demo behind an obscure URL, not for production.
 - **Deferred**: fetching actual GitHub Actions log *content* (vs. just the run link) — needs a token/secret and log-truncation handling, a materially bigger lift than everything else here.
 
@@ -88,7 +89,7 @@ instead.
 
 ```bash
 npm install
-npm run typecheck && npm run test   # 72 tests, real DO/Workflow runtime
+npm run typecheck && npm run test   # 83 tests, real DO/Workflow runtime
 npx wrangler login                  # one-time; Workers AI has no local simulator
 npx wrangler dev                    # or add --local to skip AI
 npx wrangler deploy

@@ -40,12 +40,24 @@ function getPath(obj: unknown, path: string): unknown {
 // config.ts (domain-specific), never hardcoded here -- it just lets a message carry the real
 // facts (which commit, what the alert actually says) instead of only type/id/timestamp, so the
 // narration/chat layer has something to answer "which change broke it" / "what's the error" with.
+//
+// These values are third-party text (anyone who can push a commit writes head_commit_message),
+// and they end up inside LLM prompts. Collapsing whitespace stops a value from faking new
+// prompt lines/sections; the length cap bounds how much of the prompt a single field can own.
+// The prompt-side defenses live in incident-do.ts (UNTRUSTED_DATA_RULE + data delimiters).
+export const MAX_DETAIL_CHARS = 300;
+
+export function sanitizeDetail(value: string): string {
+  const flat = value.replace(/\s+/g, " ").trim();
+  return flat.length > MAX_DETAIL_CHARS ? `${flat.slice(0, MAX_DETAIL_CHARS)}…[truncated]` : flat;
+}
+
 function payloadDetail(event: Event, paths?: string[]): string {
   if (!paths || paths.length === 0) return "";
   const parts = paths
     .map((p): [string, unknown] => [p, getPath(event.payload, p)])
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .map(([p, v]) => `${p}=${typeof v === "string" ? v : JSON.stringify(v)}`);
+    .map(([p, v]) => `${p}=${sanitizeDetail(typeof v === "string" ? v : JSON.stringify(v))}`);
   return parts.length > 0 ? `; ${parts.join(", ")}` : "";
 }
 
@@ -81,7 +93,7 @@ export function coOccurrence(config: CoOccurrenceConfig): Rule {
             rule_id: config.id,
             severity: config.severity,
             evidence_event_ids: [requireId(trigger), requireId(follow)],
-            message: `${trigger.type} (event ${requireId(trigger)}) at ${trigger.occurred_at} followed by ${follow.type} (event ${requireId(follow)}) within ${Math.round(minutesBetween)}min${payloadDetail(trigger, config.triggerDetailFields)}${payloadDetail(follow, config.followDetailFields)}`,
+            message: `${trigger.type} (event ${requireId(trigger)}) at ${trigger.occurred_at} followed by ${follow.type} (event ${requireId(follow)}) at ${follow.occurred_at}, ${Math.round(minutesBetween)}min later${payloadDetail(trigger, config.triggerDetailFields)}${payloadDetail(follow, config.followDetailFields)}`,
           });
         }
       }
