@@ -8,105 +8,90 @@ and answer questions about incidents — grounded in real evidence, never invent
 - Worker API: https://infra-incident-evidence-agent.sham1204.workers.dev
 - Chat UI: https://infra-incident-evidence-agent-chat.sham1204.workers.dev
 
+![Chat UI answering a grounded question with a cited rule_id and a real CI link](./docs/screenshot.jpg)
+
 See [DEMO.md](./DEMO.md) to seed a realistic incident and try it yourself.
 
 ## The problem
 
-When something breaks, GitHub already tells you a check failed and Alertmanager
-already tells you an alert fired — separately. An on-call engineer still has to
-manually connect "we deployed 10 minutes ago" to "errors just spiked" across
-different tools, then figure out what to check first. This agent does that
-correlation automatically, per service, and gives an engineer a single place to
-ask about it in plain English.
+GitHub tells you a check failed. Alertmanager tells you an alert fired. Nothing
+connects "we deployed 10 minutes ago" to "errors just spiked" across those tools
+for you. This agent does that correlation automatically, per service, and lets
+an engineer ask about it in plain English — grounded only in real evidence.
 
-It's deliberately **domain-agnostic**: the rule engine has zero knowledge of
-"deploys" or "pods" as special concepts — it's three generic correlation
-primitives (co-occurrence, burst, sequence-violation) operating on a typed event
-stream. Swapping the event types and rule config would make it work for a
-different domain entirely.
+It's **domain-agnostic**: the rule engine has zero knowledge of "deploys" or
+"pods" as special concepts — just three generic correlation primitives
+(co-occurrence, burst, sequence-violation) over a typed event stream.
 
 ## What it actually does
 
-| An on-call engineer needs | What provides it | What it takes |
-|---|---|---|
-| What's broken, and since when? | LLM summary of structured findings | Service name + real alert text |
-| What changed just before? | Rule engine finds it, LLM describes it | Commit SHA, message, changed files |
-| Is the change related? | LLM argues for and against, then gives a labeled, unconfirmed net read | Evidence tying commit/files to the alert/error |
-| What should I check first? | LLM suggests, grounded in a static runbook per rule, not invented | A runbook config per correlation rule |
-| Has this happened before, and what fixed it? | LLM recalls the frozen narrative + resolution note from the last time | A resolution note captured at resolve time |
-| What do I tell the team? | LLM drafts an update from the same grounded data (just ask chat) | Nothing extra — same evidence |
+| An on-call engineer needs | What provides it |
+|---|---|
+| What's broken, since when? | LLM summary of structured findings, with real alert text |
+| What changed just before? | Rule engine finds it (commit SHA/message/files), LLM describes it |
+| Is the change related? | LLM argues for and against, then a labeled, unconfirmed net read |
+| What should I check first? | LLM suggests, grounded in a static runbook per rule |
+| Has this happened before, what fixed it? | LLM recalls the resolution note from last time |
+| What do I tell the team? | Same grounded data — just ask chat |
 
 ## Architecture
 
 ```
 GitHub webhook ──┐
-                  ├─► Worker (src/index.ts) ─► IncidentDO.insertEvent() ──► EvaluationWorkflow
-Infra webhook ────┘         (routes/adapters)        (per-subject DO,         (evaluate → persist →
-                                                        SQLite storage)         scheduleNarrationRefresh)
-                                                              │
-                                              DO alarm (30s debounce) ─► Workers AI narration
-                                                              │
-                                          WebSocket /chat?subject=... ─► Workers AI chat (grounded Q&A)
+                  ├─► Worker ─► IncidentDO.insertEvent() ──► EvaluationWorkflow
+Infra webhook ────┘   (routes/adapters)  (per-subject DO,    (evaluate → persist →
+                                           SQLite storage)     scheduleNarrationRefresh)
+                                                 │
+                                 DO alarm (30s debounce) ─► Workers AI narration
+                                                 │
+                             WebSocket /chat?subject=... ─► Workers AI chat (grounded Q&A)
 ```
 
-- **Adapters** (`src/adapters/github.ts`, `src/adapters/infra.ts`) — pure functions, normalize GitHub webhooks and infra webhooks (real synthetic-k8s shape + real Alertmanager shape) into a typed `Event`.
-- **`IncidentDO`** (`src/incident-do.ts`) — one Durable Object per subject (`owner/repo` or service name), SQLite-backed (`events`, `findings`, `incidents` tables). Owns ingestion, the rule evaluation trigger, narration, and the chat WebSocket.
-- **`EvaluationWorkflow`** (`src/workflow.ts`) — a Cloudflare Workflow that re-evaluates the full 24h timeline against every rule on each new event, and persists findings idempotently. Retry-safe by construction.
-- **Rule engine** (`src/rules/primitives.ts` + `src/rules/config.ts`) — three generic, domain-agnostic primitives (`coOccurrence`, `burst`, `sequenceViolation`); the three live rules and their field-enrichment config live in `config.ts`, not in the primitives.
-- **Runbooks** (`src/rules/runbooks.ts`) — static, declarative `rule_id -> suggested checks`, the same pattern as rule config: domain knowledge lives in data, not in the prompt.
-- **Workers AI narration/chat** (`buildNarrationMessages`, `buildChatMessages` in `incident-do.ts`) — the only two places the LLM is invoked; both are pure functions building a message array from structured findings, independently testable without a model call.
-- **Pages chat UI** (`pages/`) — zero-dependency static HTML/JS, talks to the Worker's `/chat` WebSocket directly.
+- **Adapters** (`src/adapters/`) — pure functions, GitHub/infra webhooks → typed `Event`.
+- **`IncidentDO`** (`src/incident-do.ts`) — one Durable Object per subject, SQLite-backed. Owns ingestion, narration, and the chat WebSocket.
+- **`EvaluationWorkflow`** (`src/workflow.ts`) — re-evaluates the full 24h timeline against every rule on each new event; idempotent, retry-safe.
+- **Rule engine** (`src/rules/primitives.ts` + `config.ts`) — three generic primitives; the three live rules live in config, not the primitives.
+- **Runbooks** (`src/rules/runbooks.ts`) — static `rule_id -> suggested checks`, so "what to check first" is grounded, not invented.
+- **Narration/chat** (`incident-do.ts`) — the only two places the LLM is invoked, both pure functions building a message array from structured findings.
+- **Pages chat UI** (`pages/`) — zero-dependency static HTML/JS over the Worker's `/chat` WebSocket.
 
-## Design decisions worth knowing about
+## Key decisions
 
-**Evidence-first, not fact-free.** The rule engine is the only thing allowed to
-assert what happened; every `Finding.message` is rule-authored and may include
-real facts pulled from the event payload (commit SHA/message/changed files, CI
-run links, Alertmanager alert text). The LLM may synthesize across findings and
-may offer a hypothesis connecting facts already present, but only when
-explicitly prefixed `"Possible explanation (unconfirmed):"` and tied to named
-findings — never as a settled claim. This started out stricter ("never
-speculate about root cause at all"), which made the model close to a templating
-engine; loosening it while keeping the fact/hypothesis boundary hard (verified
-in `test/incident-do.test.ts` by asserting the exact prompt language) was a
-deliberate mid-project correction.
+- **Evidence-first, not fact-free**: the rule engine is the only thing allowed to assert what happened. The LLM may synthesize and offer a hypothesis, but only prefixed `"Possible explanation (unconfirmed):"` — never a settled claim (enforced by asserted prompt language in tests, not just eyeballed output).
+- **Rejected Cloudflare's `agents` package** — its Lifecycle silently disables itself if the host class owns `fetch()`/`alarm()`, and `IncidentDO` needs `alarm()` for narration. Used native DO primitives directly.
+- **Full-timeline replay, not incremental evaluation** — simpler, and handles out-of-order webhook delivery correctly by construction.
+- **No auth on any route** — fine for a demo behind an obscure URL, not for production.
+- **Deferred**: fetching actual GitHub Actions log *content* (vs. just the run link) — needs a token/secret and log-truncation handling, a materially bigger lift than everything else here.
 
-**Rejected the `agents` npm package.** Cloudflare's higher-level `Agent`
-class / `Lifecycle.install().use()` composition on `DurableObject` is designed
-around the object owning no `fetch()`/`alarm()` of its own — but `IncidentDO`
-needs `alarm()` for the debounced narration refresh. Adopting the package would
-have silently disabled its own capability system per its own docs. Native DO
-primitives (`ctx.storage.sql`, `ctx.acceptWebSocket` hibernation API,
-`ctx.storage.setAlarm`) were used directly instead.
+<details>
+<summary><b>TL;DR / more detail on the above, plus smaller scope cuts</b></summary>
 
-**Full-timeline replay, not incremental evaluation.** Every new event
-re-evaluates the whole 24h window against all rules, rather than reasoning
-incrementally about just the new event. This is strictly simpler and was
-confirmed, under test, to handle out-of-order webhook delivery correctly —
-incremental evaluation would have needed to special-case that.
+**Evidence-first loosening.** This started out stricter ("never speculate about
+root cause at all"), which made the model close to a templating engine.
+Conflating "never fabricate facts" with "never reason beyond facts" was the
+actual design flaw — loosened it while keeping the fact/hypothesis boundary
+hard.
 
-**Scope cuts, made deliberately:**
-- A fourth rule primitive, `absence` ("X should have happened within N minutes
-  and didn't"), was designed but not built — it needs wall-clock-scheduled
-  re-evaluation via a DO alarm, not a pure function of the timeline, which is a
-  meaningfully different mechanism from the other three.
+**The `agents` package.** Cloudflare's higher-level `Agent` class /
+`Lifecycle.install().use()` composition is designed around the DO owning no
+`fetch()`/`alarm()` of its own. Adopting it would have silently disabled its
+own capability system per its own docs, so native `ctx.storage.sql`,
+`ctx.acceptWebSocket` hibernation, and `ctx.storage.setAlarm` were used
+instead.
+
+**Smaller scope cuts, made deliberately:**
+- A fourth rule primitive, `absence` ("X should have happened and didn't"), was
+  designed but not built — it needs wall-clock-scheduled re-evaluation via a DO
+  alarm, a meaningfully different mechanism from the other three.
 - `IncidentStatus` is `OPEN | RESOLVED` only — a planned `INVESTIGATING` state
-  was dropped because nothing in the system ever set it.
-- `EvaluationWorkflow.create()` is fire-and-forget; the Worker doesn't await or
-  surface workflow failure to the caller or the chat UI. Acceptable for a
-  demo; a real deployment would want visibility here.
-- No auth on any route. Fine for a demo behind an obscure URL; not fine for
-  anything real.
-- Synthetic k8s signals use a hand-built, realistic-shaped payload (not an
-  actual cluster) via Option B from the original scoping conversation — kept
-  deliberately low-effort since the goal was demonstrating the correlation and
-  narration pattern, not building a k8s webhook relay.
+  was dropped because nothing ever set it.
+- `EvaluationWorkflow.create()` is fire-and-forget; workflow failure isn't
+  surfaced to the caller or chat UI. Fine for a demo, not for production.
+- Synthetic k8s signals use a hand-built, realistic-shaped payload instead of a
+  real cluster — kept deliberately low-effort since the goal was demonstrating
+  correlation and narration, not a k8s webhook relay.
 
-**Deferred, documented as future work:** fetching actual GitHub Actions job
-*log content* (not just the run link) would need a new GitHub token/secret, a
-real Actions API integration, and log truncation/token-budget handling for the
-prompt — a materially bigger lift than everything else here, so it's left for
-later rather than rushed in.
+</details>
 
 ## Local development
 
@@ -120,16 +105,14 @@ npx wrangler deploy
 ```
 
 `wrangler dev` without flags proxies the `[ai]` binding to the real Cloudflare
-API (no local Workers AI simulator exists) — this requires being logged in and
-having a registered `workers.dev` subdomain, or add `--local` to run everything
+API (no local Workers AI simulator exists) — add `--local` to run everything
 else without AI.
 
-**If you ever deploy the Pages site** (`pages/`), do it from an isolated
-directory containing *only* `index.html`/`app.js`/`style.css` — running
-`wrangler pages deploy` from a directory with `wrangler.toml` anywhere in its
-parent chain can deploy a second full Worker using that config and silently
-reassign a shared Workflow class away from the real app. (Found this the hard
-way; see `pages/README.md`.)
+**Deploying the Pages site** (`pages/`): do it from an isolated directory
+containing *only* `index.html`/`app.js`/`style.css` — running a wrangler
+deploy from a directory with `wrangler.toml` anywhere in its parent chain can
+deploy a second full Worker and silently reassign a shared Workflow class away
+from the real app. (Found this the hard way; see `pages/README.md`.)
 
 ## Routes
 
@@ -141,15 +124,13 @@ way; see `pages/README.md`.)
 | `/webhook/infra` | POST | k8s/Alertmanager-shaped webhook ingestion |
 | `/incidents/resolve?subject=<name>` | POST | Resolve the open incident; optional JSON body `{"resolution_note": "..."}` |
 
-## This project's lineage
+## Lineage
 
-This generalizes a pattern from [ScreenTrust](https://github.com/shambhavi-1204/screen-trust),
-a personal project that detects hidden screen-share overlays during technical
-interviews using deterministic rules plus an evidence-first LLM correlation
-layer that narrates but never originates findings. The domain here was
-deliberately changed to infra incident triage — a problem every backend
-engineer recognizes — to demonstrate the pattern is domain-agnostic, not a
-content-moderation or interview-proctoring tool with a new coat of paint.
+This generalizes a pattern from [ScreenTrust](https://github.com/shambhavi-1204/screen-trust)
+(deterministic rules + evidence-first LLM narration for screen-share
+detection) into infra incident triage — a problem every backend engineer
+recognizes — to demonstrate the pattern is domain-agnostic, not a
+content-moderation tool with a new coat of paint.
 
 AI-assisted coding was used throughout; see [PROMPT_HISTORY.md](./PROMPT_HISTORY.md)
 for a condensed account of the design conversation.
