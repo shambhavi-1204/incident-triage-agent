@@ -8,7 +8,7 @@ and answer questions about incidents — grounded in real evidence, never invent
 - Worker API: https://infra-incident-evidence-agent.sham1204.workers.dev
 - Chat UI: https://infra-incident-evidence-agent-chat.sham1204.workers.dev
 
-![Chat UI: a code-rendered status line from the rule engine, then a grounded answer citing rule_ids and ranked runbook checks](./docs/screenshot.jpg)
+![Chat UI: a code-rendered status line from the rule engine, then a grounded answer citing rule_ids and ranked runbook checks](./docs/screenshot.png)
 
 See [DEMO.md](./DEMO.md) to seed a realistic incident and try it yourself.
 
