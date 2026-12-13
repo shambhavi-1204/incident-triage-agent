@@ -72,18 +72,20 @@ h1 {
   font-size: 1.5rem;
   letter-spacing: -0.01em;
   margin: 0;
-  text-shadow: 0 2px 16px rgba(10, 51, 35, 0.6);
+  color: var(--dark-green);
+  text-shadow: 0 1px 0 rgba(247, 244, 213, 0.35);
 }
 
 .subtitle {
-  color: var(--muted);
+  color: #163826;
   font-size: 0.85rem;
+  font-weight: 500;
   margin: -0.5rem 0 0;
-  text-shadow: 0 1px 12px rgba(10, 51, 35, 0.65);
+  text-shadow: 0 1px 0 rgba(247, 244, 213, 0.3);
 }
 
 .panel {
-  background: rgba(10, 51, 35, 0.42);
+  background: rgba(6, 31, 21, 0.78);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -97,7 +99,7 @@ h1 {
 
 input[type="text"] {
   flex: 1;
-  background: rgba(16, 86, 102, 0.55);
+  background: rgba(6, 36, 43, 0.75);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 6px;
@@ -158,7 +160,7 @@ label {
 
 .msg.agent {
   align-self: flex-start;
-  background: rgba(10, 51, 35, 0.62);
+  background: rgba(6, 31, 21, 0.85);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
 }
