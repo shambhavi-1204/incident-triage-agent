@@ -1,0 +1,22 @@
+name = "infra-incident-evidence-agent"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "INCIDENT_DO"
+class_name = "IncidentDO"
+
+[[workflows]]
+name = "eval-workflow"
+binding = "EVAL_WORKFLOW"
+class_name = "EvaluationWorkflow"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["IncidentDO"]
+
+# The `ai` binding is intentionally omitted here: Workers AI has no local simulator, so
+# `wrangler dev`/vitest-pool-workers always proxy it to the real Cloudflare API and require
+# being logged in. Tests exercise the narration code's AI-failure path instead (env.AI is
+# undefined, so the call throws and alarm()'s catch block runs for real) rather than needing
+# a live or mocked model. See src/incident-do.ts's alarm()/runNarration.

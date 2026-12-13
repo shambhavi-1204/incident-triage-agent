@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Incident Triage Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <h1>Incident Triage Agent</h1>
+    <p class="subtitle">Ask what broke, what changed, and what to check first — grounded in real evidence, not guesses.</p>
+
+    <div class="panel">
+      <label for="subject">subject (repo or service name)</label>
+      <div class="row">
+        <input type="text" id="subject" value="acme/widgets" placeholder="acme/widgets" />
+        <button id="connect">connect</button>
+      </div>
+      <div id="status" style="margin-top: 0.5rem;">not connected</div>
+    </div>
+
+    <div class="panel" id="log"></div>
+
+    <div class="row">
+      <input type="text" id="question" placeholder="ask about this subject's incidents..." disabled />
+      <button id="send" disabled>send</button>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

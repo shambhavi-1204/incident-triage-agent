@@ -1,0 +1,169 @@
+:root {
+  color-scheme: light dark;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --border: #2a2e38;
+  --text: #e6e8eb;
+  --muted: #8b92a0;
+  --accent: #5b8def;
+  --accent-text: #0b0d10;
+  --error: #e06c6c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  position: relative;
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 1000px 700px at 10% -15%, rgba(91, 141, 239, 0.65), transparent 60%),
+    radial-gradient(ellipse 900px 800px at 105% 5%, rgba(180, 91, 239, 0.55), transparent 55%),
+    radial-gradient(ellipse 800px 700px at 50% 115%, rgba(91, 239, 200, 0.4), transparent 60%),
+    radial-gradient(ellipse 600px 500px at 80% 90%, rgba(239, 120, 91, 0.3), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* CSS-only grain/noise overlay via an inline SVG feTurbulence filter -- no image
+   asset needed, keeps this site dependency-free. Sits above the gradient, below
+   the content (z-index on main). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+main {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+h1 {
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-weight: 700;
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: -0.5rem 0 0;
+}
+
+.panel {
+  background: rgba(23, 26, 33, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+input[type="text"] {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+input[type="text"]:disabled {
+  opacity: 0.5;
+}
+
+button {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+#log {
+  height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.msg {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  max-width: 85%;
+  white-space: pre-wrap;
+}
+
+.msg.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.msg.agent {
+  align-self: flex-start;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.msg.system {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.msg.error {
+  align-self: flex-start;
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
+#status {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
