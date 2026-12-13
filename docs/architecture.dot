@@ -1,37 +1,30 @@
 digraph architecture {
   rankdir=LR;
   bgcolor="#0a3323";
-  fontname="Helvetica";
+  fontname="Menlo";
   fontcolor="#f7f4d5";
   labelloc="t";
   pad=0.4;
 
-  node [fontname="Helvetica", fontsize=12, style="filled,rounded", shape=box, penwidth=0];
-  edge [fontname="Helvetica", fontsize=10, color="#b7c99a", fontcolor="#f7f4d5", penwidth=1.4];
+  node [fontname="Menlo", fontsize=12, style="filled,rounded", shape=box, penwidth=1, color="#f7f4d5", fillcolor="#105666", fontcolor="#f7f4d5"];
+  edge [fontname="Menlo", fontsize=10, color="#b7c99a", fontcolor="#f7f4d5", penwidth=1.2];
 
-  node [fillcolor="#105666", fontcolor="#f7f4d5"];
   github [label="GitHub\nwebhook"];
   infra [label="Infra webhook\n(k8s / Alertmanager)"];
-
-  node [fillcolor="#839958", fontcolor="#0a3323"];
   worker [label="Worker\n(routes + adapters)\nsrc/index.ts"];
 
   subgraph cluster_do {
     label="IncidentDO  (per subject, SQLite)";
     fontcolor="#f7f4d5";
-    color="#b7c99a";
+    color="#f7f4d5";
     style="rounded";
-    penwidth=1.2;
+    penwidth=1;
 
-    node [fillcolor="#d3968c", fontcolor="#0a3323"];
     insert [label="insertEvent()"];
     alarm [label="DO alarm\n(30s debounce)"];
   }
 
-  node [fillcolor="#839958", fontcolor="#0a3323"];
   workflow [label="EvaluationWorkflow\nevaluate -> persist ->\nscheduleNarrationRefresh"];
-
-  node [fillcolor="#105666", fontcolor="#f7f4d5"];
   narration [label="Workers AI\nnarration"];
   chat_ws [label="WebSocket\n/chat?subject=..."];
   chat_ai [label="Workers AI\nchat (grounded Q&A)"];
