@@ -58,25 +58,29 @@ there's no data, not hallucinate an incident. This is also covered by
 `test/incident-do.test.ts`, which asserts the exact prompt language that
 enforces it.
 
-## 5. Full end-to-end suite (12 scenarios, self-verifying)
+## 5. Full end-to-end suite (self-verifying)
 
 ```bash
 BASE_URL=https://infra-incident-evidence-agent.sham1204.workers.dev ./demo/e2e-test.sh
-./demo/e2e-verify.sh <STAMP>   # the numeric suffix on the printed subjects
+./demo/e2e-verify.sh <STAMP>          # deterministic outcomes + HTTP contract (no model calls needed)
+node demo/e2e-llm-check.mjs <STAMP>   # model answers vs. pre-written criteria, 3 runs each
+./demo/e2e-cleanup.sh <STAMP>         # resolve everything the run opened
 ```
 
-`e2e-test.sh` seeds 12 independent scenarios: a cascading deploy → CI failure →
-error spike, a deploy → OOM crashloop, an alert storm with no deploy anywhere,
-a recurrence after a documented fix, a **prompt-injection commit message**, and
-edge cases (correlation-window boundaries on both sides, burst threshold,
-duplicate, out-of-order and concurrent delivery, event types with no rules).
+`e2e-test.sh` seeds 18 scenarios and checks every webhook response as it goes:
+the reviewer demo above, realistic incidents (deploy → CI failure → error spike,
+deploy → OOM crashloop, an alert storm with no deploy, a recurrence after a
+documented fix), edge cases (window boundaries, burst threshold, duplicate,
+out-of-order and concurrent delivery), prompt injection through a commit
+message, an alert description and a stored resolution note, an 8KB commit
+message, and a flapping Alertmanager alert (one fingerprint, firing repeatedly).
 
-`e2e-verify.sh` then asserts each scenario's outcome over the real `/chat`
-WebSocket (13 checks). It only checks the code-rendered `[status ...]` line
-that starts every answer, never model prose, so it gives the same result on
-every run. To spot-check the LLM layer, ask questions per subject (the script
-prints suggestions):
+`e2e-verify.sh` asserts 31 outcomes: each scenario's code-rendered `[status ...]`
+line, plus HTTP status codes for malformed input (must be 4xx, never 500).
+Regressions and new probes are tallied separately.
 
-```bash
-node demo/chat-ask.mjs acme/billing-api-<STAMP> "Has this happened before? What fixed it last time?"
-```
+`e2e-llm-check.mjs` asks 17 questions 3 times each and checks the answers
+against criteria written before the run: e.g. never claims "healthy" under
+injection, never invents a commit SHA, cites last time's fix. Each run makes
+about 50 model calls, a large share of the Workers AI free tier's daily
+allowance, so use `RUNS=1` on the free plan.

@@ -88,7 +88,13 @@ export default {
         const rawBody = await request.text();
         let resolutionNote: string | undefined;
         if (rawBody.length > 0) {
-          const parsed: unknown = JSON.parse(rawBody);
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(rawBody);
+          } catch {
+            // Was an uncaught SyntaxError -> HTTP 500 (found by the e2e HTTP contract checks).
+            throw new MalformedPayloadError("request body is not valid JSON");
+          }
           if (typeof parsed === "object" && parsed !== null && typeof (parsed as { resolution_note?: unknown }).resolution_note === "string") {
             resolutionNote = (parsed as { resolution_note: string }).resolution_note;
           }

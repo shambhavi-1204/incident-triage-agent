@@ -61,8 +61,43 @@ describe("parseInfraWebhook", () => {
       type: "error_rate_spike",
       subject: "acme/widgets",
       source: "alertmanager",
-      dedupe_key: "abc123",
+      dedupe_key: "abc123@2026-12-01T10:10:00Z",
       occurred_at: "2026-12-01T10:10:00Z",
+    });
+  });
+
+  // Regression (live e2e, "flapping alert"): Alertmanager's fingerprint is a stable hash of the
+  // alert's labels, so every firing of one alert shares it. Keyed on fingerprint alone, re-fires
+  // were deduped away and a flapping alert never formed a burst.
+  describe("real Alertmanager notification semantics for one alert (one fingerprint)", () => {
+    const notify = (status: string, startsAt: string) =>
+      parseInfraWebhook({
+        source: "alertmanager",
+        alerts: [
+          {
+            status,
+            fingerprint: "same-fp",
+            labels: { alertname: "HighErrorRate", service: "acme/widgets" },
+            annotations: {},
+            startsAt,
+          },
+        ],
+      });
+
+    it("gives each distinct firing its own dedupe key", () => {
+      const first = notify("firing", "2026-12-01T10:00:00Z")[0];
+      const refire = notify("firing", "2026-12-01T10:04:00Z")[0];
+      expect(first?.dedupe_key).not.toBe(refire?.dedupe_key);
+    });
+
+    it("keeps the same key for a repeat notification of the same firing (repeat_interval)", () => {
+      const first = notify("firing", "2026-12-01T10:00:00Z")[0];
+      const repeat = notify("firing", "2026-12-01T10:00:00Z")[0];
+      expect(repeat?.dedupe_key).toBe(first?.dedupe_key);
+    });
+
+    it("ignores the resolved notification -- an alert ending isn't another occurrence", () => {
+      expect(notify("resolved", "2026-12-01T10:00:00Z")).toEqual([]);
     });
   });
 

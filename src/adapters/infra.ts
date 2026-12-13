@@ -101,6 +101,10 @@ function parseAlertmanager(body: Json): Event[] {
     const type = ALERTNAME_TO_TYPE[alertname];
     if (!type) continue; // alert we don't correlate on -- not an error, just not ours
 
+    // Alertmanager also notifies when an alert *stops* firing (send_resolved defaults to true).
+    // That's not another occurrence of the problem, so it must not count toward a burst.
+    if (alert.status === "resolved") continue;
+
     const service = requireString(labels, "service", "body.alerts[].labels");
     const fingerprint = requireString(
       alert as unknown as Json,
@@ -113,7 +117,12 @@ function parseAlertmanager(body: Json): Event[] {
       type,
       subject: service,
       source: "alertmanager",
-      dedupe_key: fingerprint,
+      // A fingerprint is a stable hash of the alert's labels, so every firing of the same alert
+      // shares it. Keying on it alone dropped re-fires of a flapping alert -- the most common
+      // real alert storm -- so no burst ever formed (live e2e: 1 stored, 2 dropped). startsAt
+      // changes per firing but not across repeat notifications of one firing, so this still
+      // dedupes Alertmanager's repeat_interval resends.
+      dedupe_key: `${fingerprint}@${startsAt}`,
       payload: {
         alertname,
         status: alert.status,

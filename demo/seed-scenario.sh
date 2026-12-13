@@ -11,7 +11,7 @@
 set -euo pipefail
 
 BASE="${BASE_URL:?set BASE_URL to the Worker origin, e.g. https://infra-incident-evidence-agent.sham1204.workers.dev}"
-SUBJECT="acme/payments-service-demo-$(date +%s)"
+SUBJECT="${SUBJECT:-acme/payments-service-demo-$(date +%s)}"
 
 T0=$(date -u -v-20M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '-20 minutes' +%Y-%m-%dT%H:%M:%SZ)
 T1=$(date -u -v-17M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '-17 minutes' +%Y-%m-%dT%H:%M:%SZ)

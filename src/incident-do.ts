@@ -163,6 +163,32 @@ export function renderStatusLine(incident: Incident | null, findings: Finding[],
   return `[status, from the rule engine: no open incident; ${pastIncidentCount} resolved incident(s) on record]`;
 }
 
+// What chat sends when the model is unavailable (live e2e: the free-tier quota ran out and every
+// answer became the provider's raw "upgrade your plan" error, with no findings at all). Built
+// entirely from stored data: findings, runbook steps, and the most recent recorded fix.
+export function renderFallbackAnswer(findings: Finding[], pastIncidents: Incident[]): string {
+  const lines = ["The AI assistant is unavailable right now. Here is what the rule engine found, unedited:"];
+
+  const ordered = [...findings].sort(
+    (a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0) || a.rule_id.localeCompare(b.rule_id)
+  );
+  if (ordered.length > 0) {
+    ordered.forEach((f, i) => lines.push(`${i + 1}. ${f.rule_id} (${f.severity}): ${f.message}`));
+    const steps = [...new Set(ordered.map((f) => f.rule_id))].flatMap((id) => RUNBOOKS[id] ?? []);
+    if (steps.length > 0) {
+      lines.push("", "Runbook steps for these findings:", ...steps.map((s) => `- ${s}`));
+    }
+  } else {
+    lines.push("No open incident.");
+  }
+
+  const lastFix = pastIncidents.find((inc) => inc.resolution_note);
+  if (lastFix) {
+    lines.push("", `Most recent recorded fix (incident #${lastFix.id}): ${lastFix.resolution_note}`);
+  }
+  return lines.join("\n");
+}
+
 const EVENT_TIME_RULE =
   "Timing: detected_at is when the rule engine recorded a finding, NOT when the problem happened (webhooks can arrive late). For when something started, and for any timeline, use the event timestamps inside each finding's message.";
 
@@ -559,8 +585,18 @@ export class IncidentDO extends DurableObject<Env> {
       }
 
       const findings = incident ? await this.getFindingsForIncident(incident.id) : [];
-      const answer = await this.runChat(subject || incident?.subject || "", question, findings, pastIncidents);
-      ws.send(`${renderStatusLine(incident, findings, pastIncidents.length)}\n\n${answer}`);
+      const status = renderStatusLine(incident, findings, pastIncidents.length);
+
+      let answer: string;
+      try {
+        answer = await this.runChat(subject || incident?.subject || "", question, findings, pastIncidents);
+      } catch (err) {
+        // Quota, outage, or timeout: the rule engine doesn't need the model, so the engineer
+        // still gets the findings -- and the provider's raw error stays in the logs.
+        console.error("chat AI call failed; sending rule-engine fallback:", err);
+        answer = renderFallbackAnswer(findings, pastIncidents);
+      }
+      ws.send(`${status}\n\n${answer}`);
     } catch (err) {
       console.error("chat message failed:", err);
       ws.send(`error: failed to answer question (${err instanceof Error ? err.message : "unknown error"})`);

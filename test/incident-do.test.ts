@@ -9,6 +9,7 @@ import {
   Env,
   Finding,
   Incident,
+  renderFallbackAnswer,
   renderStatusLine,
 } from "../src/incident-do";
 
@@ -226,6 +227,38 @@ describe("IncidentDO", () => {
     const openIncident = await s.getOpenIncident();
     expect(openIncident?.narrative).toBeNull();
     expect(openIncident?.narrative_updated_at).toBeNull();
+  });
+
+  // Regression (live e2e): when Workers AI hit its daily quota, chat sent only the provider's raw
+  // "upgrade your plan" error -- no status line, no findings. env.AI is absent in this runtime, so
+  // the model call genuinely fails here and this drives the real fallback path.
+  it("chat falls back to the rule engine's findings when the AI call fails", async () => {
+    const subject = "acme/chat-ai-failure";
+    const s = stub(subject);
+    const ev = await s.insertEvent(makeEvent({ dedupe_key: "ev-chat-fail", subject }));
+    await s.upsertFinding({
+      rule_id: "cooccurrence:deploy->build_failure",
+      severity: "high",
+      evidence_event_ids: [ev.id as number],
+      message: "deploy (event 1) followed by build_failure (event 2), 3min later",
+    });
+
+    const sent = await runInDurableObject(s, async (instance) => {
+      const out: string[] = [];
+      const fakeSocket = { send: (m: string) => out.push(m) } as unknown as WebSocket;
+      await instance.webSocketMessage(fakeSocket, "what's broken?");
+      return out;
+    });
+
+    expect(sent).toHaveLength(1);
+    const reply = sent[0] ?? "";
+    expect(reply).not.toMatch(/^error:/);
+    expect(reply).toMatch(
+      /^\[status, from the rule engine: OPEN incident #\d+, 1 finding\(s\): cooccurrence:deploy->build_failure \(high\)\]/
+    );
+    expect(reply).toContain("The AI assistant is unavailable right now");
+    expect(reply).toContain("deploy (event 1) followed by build_failure (event 2), 3min later");
+    expect(reply).toContain("Open the CI run link in the finding"); // runbook step, no model needed
   });
 
   it("updateNarrative sets narrative and narrative_updated_at on the incident", async () => {
@@ -584,6 +617,38 @@ describe("buildChatMessages", () => {
     expect(system).toMatch(/most directly matches a specific fact in a finding's message/);
     expect(user).toContain("cooccurrence:deploy->build_failure");
     expect(user).toContain("burst:error_rate_spike");
+  });
+});
+
+describe("renderFallbackAnswer", () => {
+  const finding = (rule_id: string, severity: string, message: string): Finding => ({
+    id: 1, rule_id, severity, evidence_event_ids: [1], message, incident_id: 1,
+    first_seen: "2026-12-01T10:05:00Z", last_seen: "2026-12-01T10:05:00Z",
+  });
+  const past: Incident = {
+    id: 4, subject: "acme/widgets", status: "RESOLVED", opened_at: "2026-11-01T10:00:00Z",
+    resolved_at: "2026-11-01T11:00:00Z", narrative: null, narrative_updated_at: null,
+    resolution_note: "Reverted abc123; fallback flag re-enabled.",
+  };
+
+  it("lists findings by severity with their messages and each rule's runbook steps", () => {
+    const out = renderFallbackAnswer(
+      [finding("burst:error_rate_spike", "medium", "3 spikes on /api/x"), finding("cooccurrence:deploy->build_failure", "high", "deploy then CI failure")],
+      []
+    );
+    expect(out.indexOf("cooccurrence:deploy->build_failure (high): deploy then CI failure")).toBeLessThan(
+      out.indexOf("burst:error_rate_spike (medium): 3 spikes on /api/x")
+    );
+    expect(out).toContain("Open the CI run link in the finding");
+    expect(out).toContain("Check error logs/traces for the specific endpoint");
+  });
+
+  it("includes the most recent recorded fix, so 'what fixed it last time' survives an outage", () => {
+    expect(renderFallbackAnswer([], [past])).toContain("Most recent recorded fix (incident #4): Reverted abc123");
+  });
+
+  it("says plainly when nothing is open", () => {
+    expect(renderFallbackAnswer([], [])).toContain("No open incident.");
   });
 });
 
