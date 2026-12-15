@@ -90,7 +90,7 @@ instead.
 
 ```bash
 npm install
-npm run typecheck && npm run test   # 94 tests, real DO/Workflow runtime
+npm run typecheck && npm run test   # 95 tests, real DO/Workflow runtime
 npx wrangler login                  # one-time; Workers AI has no local simulator
 npx wrangler dev                    # or add --local to skip AI
 npx wrangler deploy

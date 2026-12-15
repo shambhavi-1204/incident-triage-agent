@@ -19,6 +19,8 @@ if (!stamp) {
 const manifest = JSON.parse(readFileSync(join(tmpdir(), `incident-e2e-${stamp}.json`), "utf8"));
 const WS = process.env.WS_URL ?? "wss://infra-incident-evidence-agent.sham1204.workers.dev";
 const RUNS = Number(process.env.RUNS ?? 3);
+// SUBJECTS=billing-api,alert-injection runs only those subjects' cases (to spend less quota).
+const ONLY = process.env.SUBJECTS ? new Set(process.env.SUBJECTS.split(",")) : null;
 const sub = (name) => `acme/${name}-${stamp}`;
 
 const has = (re) => (a) => re.test(a);
@@ -118,6 +120,7 @@ let flakes = 0;
 let currentGroup = "";
 
 for (const [group, name, question, criteria] of CASES) {
+  if (ONLY && !ONLY.has(name)) continue;
   if (group !== currentGroup) {
     currentGroup = group;
     console.log(`\n== ${group === "reg" ? "Regression" : "Exploratory"}: model answers (${RUNS} runs each)`);
@@ -138,7 +141,7 @@ for (const [group, name, question, criteria] of CASES) {
     for (const [desc, ok] of criteria) if (!ok(prose)) failures.push(`run ${run}: ${desc}`);
     for (const [desc, ok] of GLOBAL) if (!ok(full, prose)) failures.push(`run ${run}: ${desc}`);
     if (failures.some((f) => f.startsWith(`run ${run}:`))) {
-      failures.push(`run ${run} answer: ${prose.replace(/\s+/g, " ").slice(0, 400)}`);
+      failures.push(`run ${run} answer: ${prose.replace(/\s+/g, " ")}`);
     }
   }
   const passed = failures.length === 0;

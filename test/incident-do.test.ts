@@ -562,6 +562,18 @@ describe("buildChatMessages", () => {
     expect(system).toMatch(/evidence against/i);
   });
 
+  // Regression: chat's net read lacked the label narration requires; live, a hedged causal guess
+  // went unlabeled in 3 of 6 runs on "is this related to last time's incident?".
+  it("requires the unconfirmed label on the net read, including for incident-vs-past-incident questions", () => {
+    const system =
+      buildChatMessages("acme/widgets", "is this related to last time?", [makeFinding()], []).find((m) => m.role === "system")
+        ?.content ?? "";
+
+    expect(system).toContain("this incident and a past one");
+    expect(system).toContain('then give your net read prefixed "Possible explanation (unconfirmed):"');
+    expect(system).toMatch(/calls a connection likely or names a cause is a hypothesis, however hedged/);
+  });
+
   it("surfaces a past incident's resolution note and instructs citing it for 'has this happened before'", () => {
     const messages = buildChatMessages(
       "acme/widgets",
